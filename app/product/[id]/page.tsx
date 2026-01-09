@@ -9,14 +9,14 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Points, PointMaterial } from '@react-three/drei';
 import * as random from 'maath/random/dist/maath-random.esm';
 
-// ---  หมวดหมู่แนะนำ ---
+// --- หมวดหมู่แนะนำ ---
 const SUGGESTED_CATEGORIES = [
     "คอมเซ็ต", "ซีพียู", "เมนบอร์ด", "การ์ดจอ", "แรม", "ฮาร์ดไดร์ฟ", "พาวเวอร์ซัพพลาย", 
     "ชุดระบายความร้อน", "โน๊ตบุ๊ค", "จอมอนิเตอร์", "คีย์บอร์ด", "เมาส์", 
     "อุปกรณ์เสริม", "เคส", "จัดสเปกคอม"
 ];
 
-// ---  StarField ---
+// --- StarField ---
 function StarField({ isDark }: { isDark: boolean }) {
   const ref = useRef<any>();
   const [sphere] = useState(() => random.inSphere(new Float32Array(5000), { radius: 1.5 }));
@@ -50,13 +50,14 @@ export default function EditProduct() {
     price: '', 
     description: '', 
     category: '', 
-    image: '' 
+    image: '',
+    colors: '' // ✅ Assignment 1: เพิ่ม state สำหรับสี
   });
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  //  1. จดจำธีมจาก LocalStorage
+  // 1. จดจำธีมจาก LocalStorage
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme-preference');
     if (savedTheme) {
@@ -70,17 +71,22 @@ export default function EditProduct() {
     localStorage.setItem('theme-preference', newTheme ? 'dark' : 'light');
   };
 
-  //  2. ดึงข้อมูลสินค้าเดิมมาใส่ใน Form
+  // 2. ดึงข้อมูลสินค้าเดิมมาใส่ใน Form
   useEffect(() => {
     const fetchProduct = async () => {
         try {
             const res = await axios.get(`http://localhost:3000/products/${params.id}`);
+            
+            // ✅ แปลง Array สีกลับเป็น String คั่นด้วย comma เพื่อแสดงใน input
+            const colorsString = res.data.colors ? res.data.colors.join(', ') : '';
+
             setFormData({
                 name: res.data.name,
                 price: res.data.price.toString(),
                 description: res.data.description,
                 category: res.data.category,
-                image: res.data.image
+                image: res.data.image,
+                colors: colorsString // ใส่ค่าสีลงไป
             });
         } catch (error) {
             alert('ไม่พบสินค้า หรือ ระบบมีปัญหา');
@@ -93,7 +99,7 @@ export default function EditProduct() {
     if (params.id) fetchProduct();
   }, [params.id, router]);
 
-  //  3. ฟังก์ชันบันทึกการแก้ไข (PATCH)
+  // 3. ฟังก์ชันบันทึกการแก้ไข (PATCH)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -101,14 +107,20 @@ export default function EditProduct() {
     const finalCategory = formData.category.trim() || "ทั่วไป";
     const finalImage = formData.image || `https://placehold.co/600x400/${isDark ? '1a1a1a/FFF' : 'e2e8f0/1e293b'}?text=${formData.name}`;
     
+    // ✅ แปลง String สีกลับเป็น Array ก่อนส่งไป Backend
+    const colorsArray = formData.colors 
+      ? formData.colors.split(',').map(c => c.trim()).filter(c => c !== '') 
+      : [];
+
     try {
       await axios.patch(`http://localhost:3000/products/${params.id}`, { 
         ...formData, 
         price: Number(formData.price),
         category: finalCategory,
-        image: finalImage
+        image: finalImage,
+        colors: colorsArray // ส่ง Array สีไป
       });
-      router.push('/product'); // กลับไปหน้าหลัก (สถานะ Admin จะยังอยู่เพราะหน้าหลักดึงจาก LocalStorage)
+      router.push('/product'); 
     } catch { 
         alert('บันทึกไม่สำเร็จ!'); 
         setSaving(false); 
@@ -237,7 +249,26 @@ export default function EditProduct() {
                     </div>
                 </div>
 
-                {/* 4. Image URL */}
+                {/* 4. Colors (Assignment 1) */}
+                <div className="group">
+                    <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase flex items-center gap-2
+                        ${isDark ? 'text-gray-500 group-hover:text-yellow-400' : 'text-slate-500 group-hover:text-blue-600'}`}
+                    >
+                        Colors <span className="text-[9px] opacity-50 lowercase">(e.g. Red, Blue, Black)</span>
+                    </label>
+                    <input 
+                        type="text"
+                        value={formData.colors}
+                        onChange={e => setFormData({...formData, colors: e.target.value})}
+                        className={`w-full bg-transparent border-b-2 py-3 px-2 font-mono text-lg outline-none transition-all
+                            ${isDark 
+                                ? 'border-gray-700 text-white focus:border-yellow-500 focus:bg-white/5' 
+                                : 'border-slate-300 text-slate-900 focus:border-blue-600 focus:bg-white'}`}
+                        placeholder="Red, Blue, Black"
+                    />
+                </div>
+
+                {/* 5. Image URL */}
                 <div className="group">
                     <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase
                         ${isDark ? 'text-gray-500 group-hover:text-pink-400' : 'text-slate-500 group-hover:text-blue-600'}`}
@@ -253,7 +284,7 @@ export default function EditProduct() {
                     />
                 </div>
 
-                {/* 5. Description */}
+                {/* 6. Description */}
                 <div className="group">
                     <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase
                         ${isDark ? 'text-gray-500 group-hover:text-cyan-400' : 'text-slate-500 group-hover:text-blue-600'}`}

@@ -2,21 +2,20 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 import axios from 'axios';
 import { motion } from 'framer-motion';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Points, PointMaterial } from '@react-three/drei';
 import * as random from 'maath/random/dist/maath-random.esm';
 
-// ---  List of Preset Categories ---
+// --- List of Preset Categories ---
 const SUGGESTED_CATEGORIES = [
     "คอมเซ็ต", "ซีพียู", "เมนบอร์ด", "การ์ดจอ", "แรม", "ฮาร์ดไดร์ฟ", "พาวเวอร์ซัพพลาย", 
     "ชุดระบายความร้อน", "โน๊ตบุ๊ค", "จอมอนิเตอร์", "คีย์บอร์ด", "เมาส์", 
     "อุปกรณ์เสริม", "เคส", "จัดสเปกคอม"
 ];
 
-// ---  StarField Animation ---
+// --- StarField Animation ---
 function StarField({ isDark }: { isDark: boolean }) {
   const ref = useRef<any>();
   const [sphere] = useState(() => random.inSphere(new Float32Array(5000), { radius: 1.5 }));
@@ -49,12 +48,13 @@ export default function CreateProduct() {
     price: '', 
     description: '', 
     category: '', 
-    image: '' 
+    image: '',
+    colors: '' // ✅ Assignment 1: เพิ่มช่องรับสี
   });
   
   const [loading, setLoading] = useState(false);
 
-  //  ดึงค่า Theme จาก LocalStorage ให้ตรงกับหน้าหลัก
+  // ดึงค่า Theme จาก LocalStorage ให้ตรงกับหน้าหลัก
   useEffect(() => {
     const savedTheme = localStorage.getItem('theme-preference');
     if (savedTheme) {
@@ -75,14 +75,20 @@ export default function CreateProduct() {
     const finalCategory = formData.category.trim() || "ทั่วไป";
     const finalImage = formData.image || `https://placehold.co/600x400/${isDark ? '1a1a1a/FFF' : 'e2e8f0/1e293b'}?text=${formData.name}`;
     
+    // ✅ แปลงสีจาก String เป็น Array (Assignment 1)
+    const colorsArray = formData.colors 
+      ? formData.colors.split(',').map(c => c.trim()).filter(c => c !== '') 
+      : [];
+
     try {
       await axios.post('http://localhost:3000/products', { 
         ...formData, 
         price: Number(formData.price),
         category: finalCategory,
-        image: finalImage
+        image: finalImage,
+        colors: colorsArray // ส่ง Array สีไป Backend
       });
-      router.push('/product'); // กลับไปหน้าหลัก (ซึ่งจะยังเป็น Admin Mode เพราะหน้าหลักเช็ค LocalStorage ไว้แล้ว)
+      router.push('/product'); 
     } catch { 
         alert('ระบบขัดข้อง : การสร้างล้มเหลว'); 
         setLoading(false); 
@@ -209,7 +215,26 @@ export default function CreateProduct() {
                     </div>
                 </div>
 
-                {/* 4. Image URL */}
+                {/* 4. Colors (Assignment 1) */}
+                <div className="group">
+                    <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase flex items-center gap-2
+                        ${isDark ? 'text-gray-500 group-hover:text-yellow-400' : 'text-slate-500 group-hover:text-blue-600'}`}
+                    >
+                        Colors <span className="text-[9px] opacity-50 lowercase">(e.g. Red, Blue, Black)</span>
+                    </label>
+                    <input 
+                        type="text"
+                        value={formData.colors}
+                        onChange={e => setFormData({...formData, colors: e.target.value})}
+                        className={`w-full bg-transparent border-b-2 py-3 px-2 font-mono text-lg outline-none transition-all
+                            ${isDark 
+                                ? 'border-gray-700 text-white focus:border-yellow-500 focus:bg-white/5' 
+                                : 'border-slate-300 text-slate-900 focus:border-blue-600 focus:bg-white'}`}
+                        placeholder="Red, Blue, Black"
+                    />
+                </div>
+
+                {/* 5. Image URL */}
                 <div className="group">
                     <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase
                         ${isDark ? 'text-gray-500 group-hover:text-pink-400' : 'text-slate-500 group-hover:text-blue-600'}`}
@@ -226,7 +251,7 @@ export default function CreateProduct() {
                     />
                 </div>
 
-                {/* 5. Description */}
+                {/* 6. Description */}
                 <div className="group">
                     <label className={`block text-[10px] font-bold font-mono mb-2 tracking-widest uppercase
                         ${isDark ? 'text-gray-500 group-hover:text-cyan-400' : 'text-slate-500 group-hover:text-blue-600'}`}
